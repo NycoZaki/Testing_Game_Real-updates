@@ -1,0 +1,31 @@
+name: Discord update
+
+# A release was published (a new version of the game): posts it in Discord with its patch notes
+# (.github/discord/update.js). It can also be run by hand (Actions > Discord update > Run workflow) with a tag
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The version to announce (like v40)'
+        required: true
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Post the update in Discord
+        env:
+          DISCORD_UPDATES_WEBHOOK: ${{ secrets.DISCORD_UPDATES_WEBHOOK }}
+          DISCORD_UPDATES_ROLE: ${{ vars.DISCORD_UPDATES_ROLE }}
+          DISCORD_UPDATES_ALL: ${{ vars.DISCORD_UPDATES_ALL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          LOBBY_URL: ${{ vars.LOBBY_URL }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          RELEASE_BODY: ${{ github.event.release.body }}
+          RELEASE_URL: ${{ github.event.release.html_url }}
+        run: node .github/discord/update.js
