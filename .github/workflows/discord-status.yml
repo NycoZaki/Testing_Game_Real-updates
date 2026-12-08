@@ -1,9 +1,11 @@
 name: Discord status
 
-# Every 5 minutes: is the lobby server up? Updates the status message in Discord (.github/discord/status.js)
+# Is the lobby server up? Keeps the status message in Discord up to date (.github/discord/status.js).
+# One run checks every minute for almost 6 hours. The schedule starts a new one every 15 minutes, only when none is
+# going on (concurrency): GitHub runs schedules late or skips them, so this keeps one always going.
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -16,21 +18,16 @@ concurrency:
 jobs:
   status:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 358
     steps:
       - uses: actions/checkout@v4
-      - name: Check the server and update Discord
+      - name: Check the server every minute and update Discord
         env:
           DISCORD_STATUS_WEBHOOK: ${{ secrets.DISCORD_STATUS_WEBHOOK }}
           LOBBY_URL: ${{ vars.LOBBY_URL }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node .github/discord/status.js
-      - name: Remember the status message
+          LOOP_MINUTES: 350
         run: |
           git config user.name "status-bot"
           git config user.email "status-bot@users.noreply.github.com"
-          git add .github/discord/state.json 2>/dev/null || true
-          if ! git diff --cached --quiet; then
-            git commit -m "Discord status"
-            git push
-          fi
+          node .github/discord/status.js
