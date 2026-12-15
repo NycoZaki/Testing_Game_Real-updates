@@ -11,6 +11,8 @@
 //   - a heading with NERF, BUFF, BALANCE or CHARACTER in it (like BALANCE, NERFS, RYU BUFFS): all its lines are told
 //   - a line with nerf or buff in it is told, whatever its heading
 //   - a line starting with "- !" (like "- ! Fixed a crash in King of the Hill") is important: it is told too
+//   - a line with a mark (⬆️ a buff, ⬇️ a nerf, 💀 something removed, like "- ⬇️ Goku: ...") is told, with its mark in
+//     front instead of a dot
 //   DISCORD_UPDATES_ALL=1 (variable) tells everything again, like before.
 //
 // Settings (GitHub: Settings > Secrets and variables > Actions):
@@ -23,7 +25,6 @@ const HOOK = String(process.env.DISCORD_UPDATES_WEBHOOK || '').trim();
 const LOBBY = String(process.env.LOBBY_URL || 'https://testing-game-real-lobby.onrender.com').trim().replace(/\/+$/, '');
 const TAG = String(process.env.RELEASE_TAG || '').trim();
 const BODY = String(process.env.RELEASE_BODY || '');
-const RELEASE_URL = String(process.env.RELEASE_URL || '');
 const ROLE = String(process.env.DISCORD_UPDATES_ROLE || '').replace(/\D/g, '');
 const WAIT_MS = Number(process.env.NOTES_WAIT_MS) || 10 * 60 * 1000;
 const TELL_ALL = String(process.env.DISCORD_UPDATES_ALL || '') === '1';
@@ -45,10 +46,13 @@ function section(text, tag) {
 
 // Only the nerfs and buffs of the characters, and the changes marked important ("- !"). A heading is kept when one of
 // its lines is. '' when there is nothing of the kind
+// The marks of a change: ⬆️ buff, ⬇️ nerf, 💀 removed
+const MARK = /^(\u2B06|\u2B07|\u{1F480})/u;
+
 function balanceOnly(notes) {
 	const isHeading = (t) => /[A-Z]/.test(t) && t === t.toUpperCase() && !/^-/.test(t);
 	const balanceHeading = (t) => /NERF|BUFF|BALANCE|CHARACTER/.test(t);
-	const balanceLine = (t) => /\b(nerf|nerfs|nerfed|buff|buffs|buffed)\b/i.test(t);
+	const balanceLine = (t) => /\b(nerf|nerfs|nerfed|buff|buffs|buffed)\b/i.test(t) || MARK.test(t.replace(/^-\s*/, ''));
 	const out = [];
 	let heading = '', headingAll = false, headingDone = false, keepItem = false;
 	for (const raw of String(notes || '').split('\n')) {
@@ -96,7 +100,11 @@ function tellNotes(notes) {
 	return String(notes || '').split('\n').map((l) => {
 		const t = l.trim();
 		if (!t) return '';
-		if (/^-\s*/.test(t)) return '• ' + t.replace(/^-\s*/, '');
+		if (/^-\s*/.test(t)) {
+			const b = t.replace(/^-\s*/, '');
+			// (A change with its mark: the mark instead of the dot)
+			return MARK.test(b) ? b : '• ' + b;
+		}
 		if (/[A-Z]/.test(t) && t === t.toUpperCase()) return '\n**' + t + '**';
 		return t;
 	}).join('\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -132,7 +140,6 @@ function tellNotes(notes) {
 		color: 0x7c3aed,
 		description: text,
 		fields: [{ name: 'How to update', value: 'Open the game: it updates by itself. You need the update to play online.' }],
-		...(RELEASE_URL ? { url: RELEASE_URL } : {}),
 		timestamp: new Date().toISOString(),
 	};
 	const r = await fetch(HOOK + '?wait=true', { method: 'POST', headers: { 'Content-Type': 'application/json' },
